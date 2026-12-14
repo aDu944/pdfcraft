@@ -560,7 +560,25 @@ pub fn key_name(s: &str) -> &str {
 
 /// Translate an English UI string; unknown strings come back unchanged.
 pub fn tr(lang: Lang, s: &str) -> &str {
-    lang.i18n().t(lang.lang, s)
+    rebrand(lang.i18n().t(lang.lang, s))
+}
+
+/// Fork branding (PDF-KHORA). The sources and the catalogs keep saying "PdfCraft", so merges from
+/// upstream stay clean; the text that is shown is renamed here, once for each distinct string.
+fn rebrand(s: &str) -> &str {
+    const FROM: &str = "PdfCraft";
+    const TO: &str = "PDF-KHORA";
+    if !s.contains(FROM) {
+        return s;
+    }
+    static SEEN: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, &'static str>>> = std::sync::OnceLock::new();
+    let mut seen = SEEN.get_or_init(Default::default).lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(&renamed) = seen.get(s) {
+        return renamed;
+    }
+    let renamed: &'static str = Box::leak(s.replace(FROM, TO).into_boxed_str());
+    seen.insert(s.to_owned(), renamed);
+    renamed
 }
 
 /// How the layers below say their own sentences in the current language.
@@ -576,19 +594,19 @@ pub fn words(wording: &str) -> String {
 
 /// Like [`tr`], for an English string that needs a disambiguating `context`.
 pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
-    lang.i18n().tc(lang.lang, context, s)
+    rebrand(lang.i18n().tc(lang.lang, context, s))
 }
 
 /// A string keyed by its command id, falling back to the translation of the English `label`. Only
 /// PdfCraft's own `@id` rows count ([`own_id`]).
 pub fn tr_id<'a>(lang: Lang, id: &str, label: &'a str) -> &'a str {
-    if own_id(lang, id, label) { lang.i18n().tid(lang.lang, id, label) } else { tr(lang, label) }
+    if own_id(lang, id, label) { rebrand(lang.i18n().tid(lang.lang, id, label)) } else { tr(lang, label) }
 }
 
 /// A platform service's message in the current language: its catalog id's row, else the translation of its English.
 pub fn platform_text(text: craft::platform::PlatformText) -> String {
     let lang = current();
-    lang.i18n().tid(lang.lang, text.key(), text.english).to_owned()
+    rebrand(lang.i18n().tid(lang.lang, text.key(), text.english)).to_owned()
 }
 
 /// Whether `lang` has PdfCraft's own `@id` row for `id` ([`Lang::has_own`]: command ids are each

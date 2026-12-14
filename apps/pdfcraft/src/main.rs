@@ -87,7 +87,7 @@ fn app_id() -> &'static str {
 }
 
 fn app_title() -> &'static str {
-    if is_nightly() { "PdfCraft Nightly" } else { "PdfCraft" }
+    if is_nightly() { "PDF-KHORA Nightly" } else { "PDF-KHORA" }
 }
 
 fn app_icon_png() -> &'static [u8] {
